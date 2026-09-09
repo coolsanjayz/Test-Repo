@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+GPG="/bin/gpg"
+PRIVATE_KEY="/apps/mulesoft/keys/Mulesoft_Nexsoft_PGP_Private.asc"
+OUTPUT_DIR="/apps/mulesoft/keys/test"
+
+fail() {
+    echo "ERROR: $*" >&2
+    exit 1
+}
+
+# Accept the encrypted file's full path.
+if [[ $# -ne 1 ]]; then
+    echo "Usage: bash $0 /full/path/encrypted-file.pgp" >&2
+    exit 1
+fi
+
+INPUT_FILE="$1"
+
+[[ -x "$GPG" ]] ||
+    fail "GPG executable not found: $GPG"
+
+[[ -f "$PRIVATE_KEY" && -r "$PRIVATE_KEY" ]] ||
+    fail "Private key missing or unreadable: $PRIVATE_KEY"
+
+[[ -f "$INPUT_FILE" && -r "$INPUT_FILE" ]] ||
+    fail "Encrypted file missing or unreadable: $INPUT_FILE"
+
+[[ -d "$OUTPUT_DIR" && -w "$OUTPUT_DIR" ]] ||
+    fail "Output directory missing or not writable: $OUTPUT_DIR"
+
+[[ -t 0 ]] ||
+    fail "Run from an interactive terminal."
+
+GPG_TTY="$(tty)"
+export GPG_TTY
+
+# Unique working directory for this execution.
+WORK_DIR="$(mktemp -d "$OUTPUT_DIR/.pgp-decrypt.XXXXXX")"
+KEYRING="$WORK_DIR/keyring"
+RUN_ID="${WORK_DIR##*.pgp-decrypt.}"
+OUTPUT_FILE="$OUTPUT_DIR/decrypted-${RUN_ID}.txt"
+
+cleanup() {
+    if command -v gpgconf >/dev/null 2>&1; then
+        gpgconf --homedir "$KEYRING" --kill gpg-agent \
+            >/dev/null 2>&1 || true
+    fi
+    rm -rf -- "$WORK_DIR"
+}
+
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+
+mkdir -m 700 "$KEYRING"
+
+echo "Importing private key into a temporary keyring..."
+
+"$GPG" --homedir "$KEYRING" \
+    --batch \
+    --import "$PRIVATE_KEY"
+
+echo "Enter the private-key passphrase when prompted."
+
+if ! "$GPG" --homedir "$KEYRING" \
+    --pinentry-mode loopback \
+    --output "$WORK_DIR/decrypted.txt" \
+    --decrypt "$INPUT_FILE"; then
+    fail "Decryption failed. No final output was saved."
+fi
+
+# Save successful output without overwriting an existing file.
+ln -- "$WORK_DIR/decrypted.txt" "$OUTPUT_FILE" ||
+    fail "Could not save the decrypted output."
+
+echo
+echo "Decryption successful."
+echo "Output file: $OUTPUT_FILE"
+echo "Temporary keyring will now be removed."

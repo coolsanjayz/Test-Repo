@@ -1,0 +1,9 @@
+#[write({
+    clientIdPresent:
+        (authentication.clientId default null) != null,
+    principalPresent:
+        (authentication.principal default null) != null,
+    clientNamePresent:
+        (authentication.properties["clientName"]
+        default null) != null
+}, "application/json")]

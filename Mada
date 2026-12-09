@@ -1,0 +1,1 @@
+for f in /apps/devops/.m2/repository/org/mule/tools/maven/mule-maven-plugin/*/*.jar; do echo "===== $(basename "$f") ====="; unzip -p "$f" META-INF/maven/plugin.xml 2>/dev/null | grep -Ei -A 3 '<artifactId>(log4j-core|log4j-api|mule-classloader-model|mule-extension-model-loader)</artifactId>'; done

@@ -1,0 +1,1 @@
+for v in 2.0.0 2.1.0; do echo "===== FRAMEWORK $v ====="; for f in mule-framework/$v/*.zip mule-framework-latest-bundle/$v/*.zip; do echo "===== $f ====="; unzip -Z1 "$f" | grep -Ei '(cxf-|spring-|log4j-).*\.jar$'; done; done

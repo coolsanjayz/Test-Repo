@@ -1,0 +1,259 @@
+
+parameters:
+  - name: mavenVersion
+    type: string
+    default: '3.8.8'
+
+stages:
+  - stage: Build
+    displayName: Build
+    jobs:
+      - job: BuildApp
+        variables:
+          MAVEN_VERSION: ${{parameters.mavenVersion}}
+          MAVEN_PATH: '$(Pipeline.Workspace)/maven'
+          MAVEN_M2: '$(Pipeline.Workspace)/.m2'
+          MAVEN_CACHE_FOLDER: '$(MAVEN_M2)/repository-remediation'
+          MULESOFT_PIPELINES: '$(Build.SourcesDirectory)/mulesoft-pipelines'
+          SELF: $(Build.SourcesDirectory)/$(Build.Repository.Name)
+
+        steps:
+
+          # Tools
+          - bash: |
+              echo "Cleaning $(Build.SourcesDirectory)"
+              rm -rf $(Build.SourcesDirectory)/*
+              echo "Downloading Maven version: $(MAVEN_VERSION)"
+              wget https://archive.apache.org/dist/maven/maven-3/$(MAVEN_VERSION)/binaries/apache-maven-$(MAVEN_VERSION)-bin.zip
+            displayName: 'Download Maven'
+
+          - task: ExtractFiles@1
+            inputs:
+              archiveFilePatterns: 'apache-maven-$(MAVEN_VERSION)-bin.zip'
+              destinationFolder: '$(MAVEN_PATH)'
+
+          - checkout: self
+          - checkout: mulesoft-pipelines
+
+          # ==========================================
+          # NEW TASK: Parent POM Governance Validation
+          # ==========================================
+
+          - bash: |
+              set -euo pipefail
+              export LC_ALL=C
+
+              # Function to fail the pipeline
+              fail() {
+                printf '##vso[task.logissue type=error]%s\n' "$1"
+                exit 1
+              }
+
+              # Verify required utility
+              command -v xmllint >/dev/null || fail 'xmllint is not available.'
+
+              # Define validation patterns
+              version_pattern='^[0-9]+\.[0-9]+\.[0-9]+$'
+              id_pattern='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+
+              # Retrieve current repository ID
+              repo_id=${BUILD_REPOSITORY_ID:-}
+              repo_id=${repo_id,,}
+
+              [[ $repo_id =~ $id_pattern ]] || fail 'Invalid repository ID.'
+
+              # Validate default parent POM version
+              [[ ${DEFAULT_PARENT_VERSION:-} =~ $version_pattern ]] || fail 'Invalid or missing default parent version.'
+
+              # Validate expected parent coordinates
+              [[ -n ${EXPECTED_GROUP_ID:-} && -n ${EXPECTED_ARTIFACT_ID:-} ]] || fail 'Missing expected parent coordinates.'
+
+              # Set default parent POM version
+              required_version=$DEFAULT_PARENT_VERSION
+              policy_source='Architecture default'
+
+              # Retrieve repository-specific overrides
+              mapping=${PARENT_POM_OVERRIDES:-}
+              [[ -n $mapping ]] || fail 'Missing override policy. Use NONE if empty.'
+
+              # Validate repository overrides
+              if [[ $mapping != NONE ]]; then
+
+                declare -A seen=()
+
+                [[ $mapping != ,* && $mapping != *, && $mapping != *,,* && $mapping != *$'\n'* && $mapping != *$'\r'* ]] || fail 'Malformed override list.'
+
+                IFS=',' read -r -a entries <<< "$mapping"
+
+                for entry in "${entries[@]}"; do
+
+                  [[ $entry == *=* ]] || fail 'Expected repository-id=version.'
+
+                  key=${entry%%=*}
+                  key=${key,,}
+                  value=${entry#*=}
+
+                  [[ $key =~ $id_pattern ]] || fail 'Invalid override repository ID.'
+
+                  [[ $value =~ $version_pattern ]] || fail 'Invalid override version.'
+
+                  [[ ! ${seen[$key]+present} ]] || fail 'Duplicate override repository ID.'
+
+                  seen[$key]=1
+
+                  if [[ $key == "$repo_id" ]]; then
+                    required_version=$value
+                    policy_source='Repository override'
+                  fi
+
+                done
+              fi
+
+              # Verify application POM exists
+              [[ -f pom.xml ]] || fail 'Application pom.xml not found.'
+
+              # Reject DTD declarations
+              if grep -q '<!DOCTYPE' pom.xml; then
+                fail 'DOCTYPE is not allowed in application pom.xml.'
+              fi
+
+              # Verify XML validity
+              xmllint --nonet --noout pom.xml || fail 'Invalid pom.xml.'
+
+              # Define Maven XML namespace
+              ns='http://maven.apache.org/POM/4.0.0'
+
+              project="/*[local-name()='project' and namespace-uri()='$ns']"
+
+              parent="$project/*[local-name()='parent' and namespace-uri()='$ns']"
+
+              # Reusable XPath function
+              xpath() {
+                xmllint --nonet --xpath "$1" pom.xml
+              }
+
+              # Ensure exactly one parent POM exists
+              count=$(xpath "count($parent)") || fail 'Cannot inspect parent POM.'
+
+              [[ $count == 1 ]] || fail 'Exactly one Maven parent POM is required.'
+
+              # Extract a parent POM value
+              parent_value() {
+                local field=$1 node count value
+
+                node="$parent/*[local-name()='$field' and namespace-uri()='$ns']"
+
+                count=$(xpath "count($node)") || return 1
+                [[ $count == 1 ]] || return 1
+
+                count=$(xpath "count($node/*)") || return 1
+                [[ $count == 0 ]] || return 1
+
+                value=$(xpath "normalize-space($node)") || return 1
+                [[ -n $value ]] || return 1
+
+                printf '%s' "$value"
+              }
+
+              # Retrieve actual parent POM coordinates
+              actual_group=$(parent_value groupId) || fail 'Missing or invalid parent groupId.'
+
+              actual_artifact=$(parent_value artifactId) || fail 'Missing or invalid parent artifactId.'
+
+              actual_version=$(parent_value version) || fail 'Missing or invalid parent version.'
+
+              # Display validation details
+              printf '\n========== Parent POM Validation ==========\n'
+
+              printf 'Repository: %s\n' "${BUILD_REPOSITORY_NAME:-unknown}"
+              printf 'Repository ID: %s\n' "$repo_id"
+              printf 'Policy source: %s\n' "$policy_source"
+
+              printf 'Expected Group ID: %s\n' "$EXPECTED_GROUP_ID"
+              printf 'Actual Group ID: %s\n' "$actual_group"
+
+              printf 'Expected Artifact ID: %s\n' "$EXPECTED_ARTIFACT_ID"
+              printf 'Actual Artifact ID: %s\n' "$actual_artifact"
+
+              printf 'Required Version: %s\n' "$required_version"
+              printf 'Actual Version: %s\n' "$actual_version"
+
+              printf '===========================================\n\n'
+
+              # Validate parent POM group ID
+              [[ $actual_group == "$EXPECTED_GROUP_ID" ]] || fail "Incorrect parent POM group ID. Expected: $EXPECTED_GROUP_ID"
+
+              # Validate parent POM artifact ID
+              [[ $actual_artifact == "$EXPECTED_ARTIFACT_ID" ]] || fail "Incorrect parent POM artifact ID. Expected: $EXPECTED_ARTIFACT_ID"
+
+              # Validate exact parent POM version
+              [[ $actual_version == "$required_version" ]] || fail "Unapproved parent POM version. Please use $required_version."
+
+              printf 'Parent POM validation PASSED.\n'
+
+            displayName: 'Validate Approved Parent POM'
+            workingDirectory: $(SELF)
+            condition: succeeded()
+            continueOnError: false
+
+            env:
+              EXPECTED_ARTIFACT_ID: 'hybrid-parent-pom'
+              EXPECTED_GROUP_ID: '1230dde5-3230-4631-86d0-f9f889708cb0'
+              DEFAULT_PARENT_VERSION: $(HYBRID_PARENT_POM_VERSION)
+              PARENT_POM_OVERRIDES: $(PARENT_POM_OVERRIDES)
+
+          # ==========================================
+          # END: Parent POM Governance Validation
+          # ==========================================
+
+          # Maven config
+          - bash: |
+              echo "Build.SourcesDirectory: $(Build.SourcesDirectory)"
+              echo "MAVEN_M2: $(MAVEN_M2)"
+              echo "MAVEN_CACHE_FOLDER: $(MAVEN_CACHE_FOLDER)"
+              echo "POM Path: $(SELF)/pom.xml"
+              mkdir -p "$(MAVEN_M2)"
+              cp -f "$(MULESOFT_PIPELINES)/settings.xml" "$(MAVEN_M2)/settings.xml"
+            displayName: 'Setup Maven configuration'
+
+          # Build
+          # - task: Cache@2
+          #   inputs:
+          #     key: 'maven | "$(Agent.OS)" | $(SELF)/pom.xml'
+          #     restoreKeys: 'maven | "$(Agent.OS)", maven'
+          #     path: $(MAVEN_CACHE_FOLDER)
+          #   displayName: Cache Maven local repo
+          #   name: m2Cache
+
+          - task: Maven@4
+            displayName: Build, Test & Deploy
+            env:
+              PAT: $(PAT)
+              connectedAppClientId: $(connectedAppClientId)
+              connectedAppClientSecret: $(connectedAppClientSecret)
+              MULE_EE_PASSWORD: $(muleEeRepoPassword)
+            inputs:
+              mavenPomFile: '$(SELF)/pom.xml'
+              goals: clean deploy -DattachMuleSources
+              options: -B -s $(MAVEN_M2)/settings.xml -Dmaven.repo.local=$(MAVEN_CACHE_FOLDER) -Drevision=$(Build.BuildNumber) -DskipMunitTests
+              mavenVersionOption: 'Path'
+              mavenDirectory: '$(MAVEN_PATH)/apache-maven-$(MAVEN_VERSION)'
+              mavenSetM2Home: true
+
+          # Publish to Pipeline
+          - task: CopyFiles@2
+            displayName: 'Copy app to: $(Build.ArtifactStagingDirectory)'
+            inputs:
+              Contents: |
+                $(SELF)/target/*.jar
+                $(SELF)/pom.xml
+                $(SELF)/deployment/secrets.json
+              TargetFolder: $(Build.ArtifactStagingDirectory)
+              CleanTargetFolder: true
+              flattenFolders: true
+
+          - task: PublishBuildArtifacts@1
+            inputs:
+              PathtoPublish: '$(Build.ArtifactStagingDirectory)'
+              ArtifactName: 'MuleApp'
+              publishLocation: 'Container'

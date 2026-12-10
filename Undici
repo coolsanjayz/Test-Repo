@@ -1,0 +1,33 @@
+**Subject: Undici Vulnerability in Node.js Environment Used by Anypoint CLI**
+
+**Issue Description:**
+
+Our vulnerability scanner has identified CVE-2026-133487 (Undici Prototype Pollution) in the shared Node.js installation on our Azure DevOps self-hosted build server.
+
+**Current Environment:**
+- Operating System: RHEL 8.10
+- Node.js: 26.14.0
+- npm: 11.21.3
+- node-gyp: 12.4.0
+- Undici: 6.29.1
+- Anypoint CLI v4: 1.6.14
+
+**Vulnerable File Path:**
+
+`/apps/devops/tools/node-v26.14.0-linux-x64/lib/node_modules/npm/node_modules/undici/package.json`
+
+**Findings:**
+
+The vulnerability scanner recommends upgrading Undici to 7.24.1. However, the installed node-gyp version declares an Undici dependency range of ^6.25.0.
+
+Undici 6.29.2 is available within the declared dependency range, but we have not confirmed whether it addresses the reported CVE.
+
+**Support Requested:**
+
+1. Is Anypoint CLI 1.6.14 compatible with Undici 7.x or 8.x in the shared Node.js environment?
+2. Is manually upgrading npm's bundled Undici dependency to 6.29.2 recommended or supported?
+3. What is the recommended Node.js and npm configuration for Anypoint CLI to address this vulnerability?
+4. Are there any known compatibility issues with upgrading npm or its bundled dependencies?
+5. Is there a recommended remediation approach that avoids impacting our existing MuleSoft build and deployment pipelines?
+
+Please provide guidance on the recommended remediation and supported configuration.

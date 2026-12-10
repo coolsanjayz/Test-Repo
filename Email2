@@ -1,0 +1,13 @@
+The source and responsible vendor for the remaining vulnerabilities are as follows:
+
+Component	Source	Responsible Vendor
+Agent-bundled Node.js	Azure DevOps agent package	Microsoft – Azure DevOps team
+npm-bundled Undici	npm → node-gyp → Undici dependency	GitHub (owned by Microsoft) – npm team
+
+Although both products fall under Microsoft’s corporate ownership, they are maintained by separate product teams responsible for releasing their respective security fixes.
+
+These vulnerabilities are specific to the MADA001 and MADA002 servers because they serve as dedicated Azure DevOps build and deployment servers. They contain Azure DevOps agents, Node.js, npm and their associated dependencies to support our MuleSoft CI/CD processes.
+
+Our MuleSoft runtime servers serve a different purpose and do not use the same CI/CD software toolchain. This explains why these particular vulnerabilities are being reported on the MADA servers.
+
+Salesforce Support has also confirmed that the Undici vulnerability is unrelated to Anypoint CLI.

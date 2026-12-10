@@ -1,0 +1,2 @@
+printf 'Working directory: %s\n' "$PWD"
+printf 'Application POM: %s/pom.xml\n' "$PWD"

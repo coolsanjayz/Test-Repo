@@ -1,0 +1,59 @@
+Hi Team,
+
+We have completed our investigation into the Undici vulnerability identified in the shared Node.js installation on the MADA server.
+
+The vulnerability is not directly associated with the Node.js executable or Anypoint CLI. It originates from a transitive dependency bundled with npm, as shown below:
+
+- Node.js: 26.14.0
+- npm: 11.21.3
+- node-gyp: 12.4.0
+- Undici: 6.29.1
+
+**Vulnerability Details:**
+
+- CVE: CVE-2026-133487
+- Vulnerability: Undici Prototype Pollution
+- Installed version: 6.29.1
+- Scanner-recommended version: 7.24.1
+
+**Why we cannot directly upgrade Undici to 7.x:**
+
+The existing node-gyp version (12.4.0), which is bundled with npm, explicitly declares its Undici dependency as `^6.25.0`. This means it expects Undici versions starting from 6.25.0 and below 7.0.0.
+
+Although Undici 7.24.1 is available, directly upgrading to this version would fall outside the declared dependency range of node-gyp. This would introduce an unverified dependency configuration and could potentially cause npm functionality, native module installation or pipeline compatibility issues.
+
+We also raised a support case with Salesforce. Salesforce confirmed that:
+
+- Undici is not a dependency of Anypoint CLI.
+- The vulnerability originates from the npm/node-gyp toolchain.
+- Undici 6.29.2 falls within the existing node-gyp dependency range, whereas versions 7.x and 8.x fall outside it.
+- The preferred remediation is to upgrade to an official Node.js/npm release that already includes the patched dependency, rather than manually modifying npm's internal files.
+
+**Latest available versions:**
+
+We also investigated the latest available official releases:
+
+| Component | Installed | Latest Available |
+|---|---|---|
+| Node.js | 26.14.0 | 26.15.0 |
+| npm | 11.21.3 | 12.2.3 |
+| node-gyp | 12.4.0 | 13.2.0 |
+| Undici (6.x) | 6.29.1 | 6.29.2 |
+
+However, the latest official npm release, 12.2.3, still bundles Undici 6.29.1. Therefore, upgrading npm or Node.js to the identified newer releases would not resolve this particular dependency finding.
+
+Although Undici 6.29.2 is available and falls within the declared dependency range, we have not yet confirmed whether it addresses the specific CVEs reported by our vulnerability scanner.
+
+**Recommendation and Next Steps:**
+
+- Obtain confirmation from the upstream maintainers regarding the applicability of the reported CVEs to Undici 6.x.
+- Verify whether Undici 6.29.2 addresses the reported vulnerabilities.
+- Monitor official npm releases for a compatible patched dependency.
+- Avoid forcing a major-version upgrade of npm's internal dependencies without compatibility validation.
+- Request a temporary vulnerability exception if a compatible, verified remediation is unavailable before the remediation deadline.
+- Perform pipeline compatibility testing and a vulnerability rescan once an appropriate fix is available.
+
+The shared Node.js upgrade has already been completed. The remaining Undici finding is associated with an internal npm dependency that requires further upstream security and compatibility verification.
+
+Thanks,
+Sanjay

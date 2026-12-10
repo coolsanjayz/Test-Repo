@@ -1,0 +1,5 @@
+We have reviewed the official npm releases, security advisories and GitHub discussions. Currently, there is no confirmed npm release addressing our specific Undici finding within the existing dependency configuration.
+
+npm has officially stated that bundled dependencies are updated on a regular cadence. However, no specific release timeline has been announced.
+
+We recommend requesting a temporary vulnerability exception while monitoring official releases for a compatible security fix, rather than introducing unverified dependency modifications into our enterprise CI/CD environment.

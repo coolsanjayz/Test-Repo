@@ -1,0 +1,15 @@
+find /apps/devops -type f \
+\( -name "mule-jms-connector-1.10.2*.jar" \
+-o -name "mule-ibm-mq-connector-1.7.8*.jar" \
+-o -name "mule-jms-client-1.13.23.jar" \
+-o -name "mule-jms-client-1.13.24.jar" \) \
+2>/dev/null | while read -r jar; do
+    echo "========================================"
+    echo "JAR: $jar"
+    unzip -p "$jar" 'META-INF/maven/*/*/pom.xml' \
+    2>/dev/null | grep -Ei \
+    'muleJmsClientVersion|mule-jms-client|<springVersion>|<artifactId>spring-core|<include>org.springframework:spring-core'
+    echo "Embedded Spring Core classes:"
+    unzip -l "$jar" 2>/dev/null \
+    | grep -c 'org/springframework/core/.*\.class$'
+done

@@ -1,0 +1,3 @@
+grep -inE 'definition.name|release.definitionname|build.definitionname|versionSpec|16.20.2|Use Node 16' /apps/devops/mulesoft-agent-pool/mulesoft-cloud-agent-003/_diag/Worker_20261211-171031-utc.log
+
+grep -inE 'definition.name|release.definitionname|build.definitionname|versionSpec|16.20.2|Use Node 16' /apps/devops/mulesoft-agent-pool/mulesoft-cloud-agent-002/_diag/Worker_20261211-171030-utc.log

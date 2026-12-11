@@ -1,0 +1,16 @@
+Hi Jesus,
+
+Thank you for reviewing our findings.
+
+One of the reported vulnerabilities is CVE-2026-133487, affecting the npm-bundled Undici 6.29.1 installation. The security scanner recommends upgrading to Undici 7.24.1.
+
+We will provide the complete vulnerability scan details, including the affected paths, CVE identifiers and recommended fixed versions.
+
+Additionally, could you please confirm whether upgrading to npm 12.2.3 and manually updating its bundled node-gyp to 13.2.0, which supports Undici 8.x, would be an officially supported remediation approach following successful compatibility testing?
+
+If this approach is not recommended, could you please confirm whether an official patched npm release is planned and whether any interim mitigation is available?
+
+Thank you for your assistance.
+
+Regards,
+Sanjay

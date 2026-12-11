@@ -1,0 +1,39 @@
+Subject: Security vulnerabilities in Node.js bundled within Azure DevOps self-hosted agent externals directory
+
+We are currently running Azure DevOps self-hosted agents on two RHEL 8 servers (MADA001 and MADA002).
+
+Environment details:
+
+* Operating system: RHEL 8.10
+* Agent version: 5.282.0
+* Agent type: Linux x64 self-hosted agent
+* Pipeline types: YAML build and classic release pipelines
+
+Node.js versions present within the agent’s externals directory:
+
+* Node 6: 6.17.1
+* Node 10: 10.24.1
+* Node 16: 16.20.2
+* Node 20: 20.20.2
+* Node 24: 24.22.1
+
+Our security scans have identified vulnerabilities associated with Node.js components bundled within the agent’s externals directory.
+
+We have upgraded our agents to version 5.282.0, the latest version currently available within our Azure DevOps organization. However, the vulnerable components remain present.
+
+We have also identified newer agent releases on Microsoft’s official GitHub repository that are not currently available within our Azure DevOps organization.
+
+We would appreciate Microsoft’s guidance on the following:
+
+1. Which Azure DevOps agent version addresses the reported vulnerabilities?
+2. When will the newer agent versions become available within our organization?
+3. Is manually upgrading to a newer agent version from Microsoft’s official GitHub repository a supported approach?
+4. Can we independently upgrade or remove the vulnerable Node.js versions within the agent’s externals directory?
+5. Can we migrate from the standard vsts-agent package to the pipelines-agent package without affecting existing YAML and classic release pipelines?
+6. How can we ensure backward compatibility with pipeline tasks that depend on older Node.js runners?
+7. Would a manual agent upgrade trigger an automatic downgrade to the version currently available within our organization?
+8. What interim remediation does Microsoft recommend until an officially patched agent becomes available?
+
+We are seeking an officially supported remediation that addresses these vulnerabilities without compromising pipeline functionality, agent stability or future automatic upgrades.
+
+The vulnerability scan report, including affected file paths and CVE details, will be attached for reference.

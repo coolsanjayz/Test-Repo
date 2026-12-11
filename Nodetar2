@@ -1,0 +1,2 @@
+grep -iA 3 '"release.definitionName"' /apps/devops/mulesoft-agent-pool/mulesoft-cloud-agent-002/_diag/Worker_20261211-171030-utc.log
+grep -iA 3 '"release.definitionName"' /apps/devops/mulesoft-agent-pool/mulesoft-cloud-agent-003/_diag/Worker_20261211-171031-utc.log

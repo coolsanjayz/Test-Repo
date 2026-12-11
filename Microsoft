@@ -1,0 +1,37 @@
+Subject: Security vulnerabilities in Undici bundled with npm through node-gyp
+
+Our security scans have identified vulnerabilities associated with Undici bundled within npm on our RHEL 8 self-hosted Azure DevOps agent servers (MADA001 and MADA002).
+
+Current environment:
+
+* Operating system: RHEL 8
+* Node.js: 26.14.0
+* npm: 11.21.3
+* node-gyp: 12.4.0
+* npm-bundled Undici: 6.29.1
+
+Affected file path:
+
+/apps/devops/tools/node-v26.14.0-linux-x64/lib/node_modules/npm/node_modules/undici/package.json
+
+Analysis performed:
+
+* Node.js 26.15.0 updates its built-in Undici to 8.14.1 but continues to bundle npm 11.21.3 with Undici 6.29.1.
+* npm 12.2.3 bundles node-gyp 13.0.0, which also depends on Undici 6.x.
+* Newer node-gyp versions, including 13.0.1 and 13.2.0, support Undici 8.x.
+* Upgrading npm’s bundled node-gyp would require manually modifying its distributed dependency configuration.
+
+We would appreciate guidance on the following:
+
+1. Is there an officially supported remediation for the reported npm-bundled Undici vulnerabilities?
+2. Is upgrading npm to 12.2.3 and manually updating its bundled node-gyp to 13.2.0 a supported approach?
+3. Is there a recommended procedure to upgrade the bundled dependencies without compromising npm functionality, compatibility or integrity?
+4. Can you confirm whether the reported CVEs are applicable and exploitable in the npm-bundled Undici 6.29.1 implementation?
+5. Is there an expected timeline for an official npm release containing a patched Undici version?
+6. What interim remediation or mitigation is recommended until an official fix becomes available?
+
+We are seeking an officially supported solution that resolves the reported vulnerabilities without impacting our existing CI/CD operations.
+
+If this issue falls under the GitHub/npm product team’s ownership, please assist in routing this request to the appropriate team.
+
+The vulnerability scan report, including affected file paths and CVE details, will be attached for reference.

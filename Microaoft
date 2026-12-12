@@ -1,0 +1,71 @@
+Hi Orin,
+
+Thank you for confirming that self-hosted agents can be manually upgraded.
+
+To clarify our current environment, we are using Azure DevOps Services with six Linux x64 self-hosted agents across two on-premises RHEL 8 servers (MADA001 and MADA002). We use both YAML build pipelines and classic release pipelines.
+
+Current agent version and Node.js runners
+
+We are currently running agent version 5.282.0, which remains the latest version available within our Azure DevOps organization. We have verified that the following Node.js versions are present in the active externals directory:
+
+* Node 6 – 6.17.1
+* Node 10 – 10.24.1
+* Node 16 – 16.20.2
+* Node 20 – 20.20.2
+* Node 24 – 24.22.1
+
+These are part of the active agent installation and are not simply remnants of previous agent versions.
+
+Agent availability and Node.js runner removal
+
+Based on Microsoft’s official release notes, version 5.283.1 was published on November 20, 2026. The 5.283.x release cycle includes the removal of legacy Node.js runners and an upgrade of Node.js 24.22.1 to 24.22.3.
+
+Microsoft’s documentation also indicates that the November 24 removal of legacy Node.js runners applies to new agent versions.
+
+References:
+
+* https://github.com/microsoft/azure-pipelines-agent/releases/tag/v5.283.0
+* https://github.com/microsoft/azure-pipelines-agent/releases/tag/v5.283.1
+* https://learn.microsoft.com/en-us/azure/devops/pipelines/agents/nodejs-runners?view=azure-devops
+
+Could you please confirm whether December 18, 2026, is the expected general availability date for version 5.283.1 and why our organization is currently still offering version 5.282.0?
+
+Manual agent upgrade
+
+We reviewed the following discussions in Microsoft’s official GitHub repository:
+
+* Issue #4397 – A repository contributor suggested using the Bash update template as a workaround for manually upgrading agents.
+    https://github.com/microsoft/azure-pipelines-agent/issues/4397
+* Issue #4785 – A repository contributor confirmed that replacing the agent package can preserve existing credentials and working directories. However, the provided example was for Windows.
+    https://github.com/microsoft/azure-pipelines-agent/issues/4785
+* Discussion #5094 – Discusses manually upgrading Linux self-hosted agents through package replacement.
+    https://github.com/microsoft/azure-pipelines-agent/discussions/5094
+* Issue #5647 – Discusses agent release availability and concerns associated with manually installing a newer agent version before general availability.
+    https://github.com/microsoft/azure-pipelines-agent/issues/5647
+
+We also reviewed Microsoft’s existing agent update mechanism:
+
+https://github.com/microsoft/azure-pipelines-agent/blob/v5.283.1/src/Misc/layoutbin/update.sh.template
+
+Our existing installation uses version-specific directories, with symbolic links pointing to bin.5.282.0 and externals.5.282.0.
+
+We are considering downloading the official 5.283.1 package, extracting it into separate version-specific directories, stopping the agent service, validating and updating runsvc.sh where required, and repointing the existing symbolic links to the newer version.
+
+We would appreciate clarification on the following:
+
+1. Is this manual in-place upgrade approach officially supported for Linux self-hosted agents?
+2. Can Microsoft provide a recommended step-by-step procedure that preserves existing agent registration, credentials, configuration and working directories?
+3. Would manually upgrading to 5.283.1 trigger an automatic downgrade to 5.282.0? If so, is there an officially supported way to prevent it?
+4. Can we migrate from the standard vsts-agent package to the Node 24-only pipelines-agent package while retaining our existing configuration?
+5. Is configuring AGENT_RESTRICT_EOL_NODE_VERSIONS=true at the agent level the recommended approach to standardize Node.js task execution on Node 24 across our YAML and classic release pipelines?
+6. Since Node.js 24.24.0 has also been released with additional security fixes, is there an expected timeline for incorporating this version into the Azure DevOps agent?
+7. Is there a supported cleanup procedure for removing retired agent binaries and obsolete Node.js runners after a successful upgrade?
+
+Our objective is to remediate the outstanding security vulnerabilities through an officially supported approach while minimizing disruption to our existing CI/CD operations.
+
+We would appreciate your guidance and, if necessary, assistance from the Azure DevOps agent engineering team.
+
+Thank you for your assistance.
+
+Regards,
+Sanjay

@@ -1,0 +1,9 @@
+Requesting a temporary security exception for the Node.js vulnerabilities associated with the externals directory of Azure DevOps self-hosted agent version 5.282.0 on MADA001 and MADA002.
+
+We engaged Microsoft under support case #2612110040004634. Microsoft confirmed that automatic agent updates and fresh agent installations are the only officially supported upgrade methods. Manual in-place upgrades are not officially supported.
+
+A fresh installation would require re-registering and reconfiguring our existing agents, introducing additional operational and compatibility risks to our CI/CD pipelines.
+
+Microsoft also confirmed that unused legacy Node.js runners can be backed up and removed. However, this would not address the vulnerabilities associated with the bundled Node.js 24.22.1 runtime itself.
+
+We are requesting a temporary security exception while awaiting an appropriate patched agent version through Microsoft’s official rollout. We will continue monitoring agent releases, validate pipeline compatibility and perform remediation once a suitable version becomes available.

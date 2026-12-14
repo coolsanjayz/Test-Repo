@@ -1,0 +1,23 @@
+Hi Orin,
+
+Thank you for the detailed clarification.
+
+Our understanding is that a manual in-place upgrade by replacing the agent binaries and repointing the symbolic links is not officially supported, and a fresh installation would require reconfiguring and registering the agents again.
+
+Since we have six existing self-hosted agents across two servers, we would prefer to retain our existing registration, credentials, service configuration and environment settings to minimize operational risks.
+
+Additionally, our security concerns are not limited to the legacy Node.js runners (Node 6, 10 and 16). We also have vulnerabilities associated with Node.js 24.22.1 within the active agent’s externals directory. Removing the legacy runners alone would therefore not fully address our findings.
+
+Considering these factors, could you please clarify the following:
+
+* Would you recommend waiting for the official agent rollout rather than performing fresh installations?
+* Can you confirm whether version 5.283.1 is expected to become available by December 18, 2026?
+* Is there an officially supported approach to independently upgrade the bundled Node 24 runtime?
+* If no such approach exists, would Microsoft recommend a temporary security exception until an appropriate patched agent version becomes available?
+
+Our preference is to follow an officially supported remediation approach that preserves our existing agent configuration and minimizes disruption to our CI/CD operations.
+
+Thank you for your assistance.
+
+Regards,
+Sanjay

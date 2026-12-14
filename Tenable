@@ -1,0 +1,9 @@
+Requesting a temporary security exception for CVE-2026-133487 associated with Undici 6.29.1 bundled within npm on MADA001 and MADA002.
+
+Microsoft investigated the vulnerability under support case #2612110040004803 and provided a validation command to assess the usage of the affected BalancedPool component. Validation was completed on both servers, and no references were identified outside the Undici package.
+
+Based on these results, Microsoft considers the vulnerability non-exploitable through npm in our current environment and recommends a temporary security exception with a 90-day review period.
+
+Manually modifying npm’s bundled dependencies is not recommended due to supportability and compatibility concerns.
+
+We will continue monitoring official npm releases and implement permanent remediation once an appropriate patched version becomes available.

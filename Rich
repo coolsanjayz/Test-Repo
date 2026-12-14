@@ -1,0 +1,9 @@
+Hi Rich and Team,
+
+Microsoft confirmed that updating the agent through the Azure DevOps UI or performing a fresh installation are the only officially supported approaches.
+
+Currently, the UI is still offering version 5.282.0. Although 5.283.1 is available on GitHub, Microsoft does not support manually upgrading the existing agent binaries while retaining the current configuration and credentials.
+
+A fresh installation would require re-registering and reconfiguring our agents, introducing additional operational risks.
+
+Therefore, we recommend waiting for the official UI update and requesting a temporary security exception in the meantime to avoid disrupting our existing CI/CD operations.

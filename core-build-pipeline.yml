@@ -1,0 +1,88 @@
+parameters:
+- name: mavenVersion
+  type: string
+  default: '3.8.8'
+
+stages:
+- stage: Build
+  displayName: Build
+  jobs:
+  - job: BuildApp
+    workspace:
+      clean: all
+
+    variables:
+      MAVEN_VERSION: ${{ parameters.mavenVersion }}
+      MAVEN_PATH: '$(Pipeline.Workspace)/maven'
+      MAVEN_M2: '$(Pipeline.Workspace)/.m2'
+      MAVEN_CACHE_FOLDER: '$(MAVEN_M2)/repository'
+      MULESOFT_PIPELINES: '$(Build.SourcesDirectory)/mulesoft-pipelines'
+      SELF: '$(Build.SourcesDirectory)/$(Build.Repository.Name)'
+
+    steps:
+    # Download and extract Maven.
+    - bash: |
+        set -e
+        echo "Downloading Maven version: $(MAVEN_VERSION)"
+        wget https://archive.apache.org/dist/maven/maven-3/$(MAVEN_VERSION)/binaries/apache-maven-$(MAVEN_VERSION)-bin.zip
+      displayName: 'Download Maven'
+
+    - task: ExtractFiles@1
+      inputs:
+        archiveFilePatterns: 'apache-maven-$(MAVEN_VERSION)-bin.zip'
+        destinationFolder: '$(MAVEN_PATH)'
+
+    - checkout: self
+    - checkout: mulesoft-pipelines
+
+    # Configure Maven.
+    - bash: |
+        set -e
+        echo "Build.SourcesDirectory: $(Build.SourcesDirectory)"
+        echo "MAVEN_M2: $(MAVEN_M2)"
+        echo "MAVEN_CACHE_FOLDER: $(MAVEN_CACHE_FOLDER)"
+        echo "POM Path: $(SELF)/pom.xml"
+        mkdir -p "$(MAVEN_CACHE_FOLDER)"
+        cp -f "$(MULESOFT_PIPELINES)/settings.xml" "$(MAVEN_M2)/settings.xml"
+      displayName: 'Setup Maven configuration'
+
+    # Restore only an exact POM match from the new cache namespace.
+    - task: Cache@2
+      inputs:
+        key: 'maven-remediation-v2 | "$(Agent.OS)" | $(SELF)/pom.xml'
+        path: '$(MAVEN_CACHE_FOLDER)'
+      displayName: 'Cache Maven local repo'
+      name: m2Cache
+
+    - task: Maven@4
+      displayName: 'Build, Test & Deploy'
+      env:
+        PAT: $(PAT)
+        connectedAppClientId: $(connectedAppClientId)
+        connectedAppClientSecret: $(connectedAppClientSecret)
+        MULE_EE_PASSWORD: $(muleEeRepoPassword)
+      inputs:
+        mavenPomFile: '$(SELF)/pom.xml'
+        goals: 'clean deploy -DattachMuleSources'
+        options: '-B -s $(MAVEN_M2)/settings.xml -Dmaven.repo.local=$(MAVEN_CACHE_FOLDER) -Drevision=$(Build.BuildNumber) -DskipMunitTests'
+        mavenVersionOption: 'Path'
+        mavenDirectory: '$(MAVEN_PATH)/apache-maven-$(MAVEN_VERSION)'
+        mavenSetM2Home: true
+
+    # Publish the application and deployment files.
+    - task: CopyFiles@2
+      displayName: 'Copy app to: $(Build.ArtifactStagingDirectory)'
+      inputs:
+        Contents: |
+          $(SELF)/target/*.jar
+          $(SELF)/pom.xml
+          $(SELF)/deployment/secrets.json
+        TargetFolder: '$(Build.ArtifactStagingDirectory)'
+        CleanTargetFolder: true
+        flattenFolders: true
+
+    - task: PublishBuildArtifacts@1
+      inputs:
+        PathtoPublish: '$(Build.ArtifactStagingDirectory)'
+        ArtifactName: 'MuleApp'
+        publishLocation: 'Container'

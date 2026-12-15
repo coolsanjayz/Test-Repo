@@ -1,0 +1,74 @@
+stages:
+- stage: Build
+  displayName: Build
+  jobs:
+  - job: BuildApp
+    workspace:
+      clean: all
+
+    variables:
+      MULESOFT_PIPELINES: '$(Build.SourcesDirectory)/mulesoft-pipelines'
+      SELF: '$(Build.SourcesDirectory)/$(Build.Repository.Name)'
+      ARTIFACT_ID: '$(Build.Repository.Name)'
+      MAVEN_CACHE_FOLDER: '$(Pipeline.Workspace)/.m2/repository'
+
+    steps:
+    - checkout: self
+    - checkout: mulesoft-pipelines
+    - checkout: properties-dev
+    - checkout: properties-qa
+    - checkout: properties-uat
+    - checkout: properties-prod
+
+    # Copy property files using the existing matching rules.
+    - script: |
+        echo "Copying property files for artifact: $(ARTIFACT_ID)"
+        find properties-dev -type f -name "$(ARTIFACT_ID)*" -exec cp {} "$(SELF)/src/main/resources/config/" \;
+        find properties-qa -type f -name "$(ARTIFACT_ID)*" -exec cp {} "$(SELF)/src/main/resources/config/" \;
+        find properties-uat -type f -name "$(ARTIFACT_ID)*" -exec cp {} "$(SELF)/src/main/resources/config/" \;
+        find properties-prod -type f -name "$(ARTIFACT_ID)*" -exec cp {} "$(SELF)/src/main/resources/config/" \;
+        echo "files copied."
+        ls -l $(SELF)/src/main/resources/config
+      displayName: 'Copy Matching Property Files'
+
+    - bash: |
+        set -e
+        mkdir -p "$(MAVEN_CACHE_FOLDER)"
+      displayName: 'Prepare Maven local repository'
+
+    - task: Cache@2
+      inputs:
+        key: 'maven-cloudhub-remediation-v2 | "$(Agent.OS)" | $(SELF)/pom.xml'
+        path: '$(MAVEN_CACHE_FOLDER)'
+      displayName: 'Cache Maven local repo'
+      name: m2Cache
+
+    - task: Maven@4
+      displayName: 'Build, Test & Deploy'
+      env:
+        PAT: $(PAT)
+        connectedAppClientId: $(connectedAppClientId)
+        connectedAppClientSecret: $(connectedAppClientSecret)
+        MULE_EE_PASSWORD: $(muleEeRepoPassword)
+      inputs:
+        mavenPomFile: '$(SELF)/pom.xml'
+        goals: 'clean deploy -DattachMuleSources'
+        options: '-B -Drevision=$(Build.BuildNumber) -DskipMunitTests -U -Dmaven.repo.local=$(MAVEN_CACHE_FOLDER)'
+        mavenVersionOption: 'Default'
+        mavenSetM2Home: true
+
+    - task: CopyFiles@2
+      displayName: 'Copy app to: $(Build.ArtifactStagingDirectory)'
+      inputs:
+        Contents: |
+          $(SELF)/target/*.jar
+          $(SELF)/pom.xml
+        TargetFolder: '$(Build.ArtifactStagingDirectory)'
+        CleanTargetFolder: true
+        flattenFolders: true
+
+    - task: PublishBuildArtifacts@1
+      inputs:
+        PathtoPublish: '$(Build.ArtifactStagingDirectory)'
+        ArtifactName: 'MuleApp'
+        publishLocation: 'Container'

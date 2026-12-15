@@ -1,0 +1,43 @@
+stages:
+- stage: Test
+  displayName: Test
+  jobs:
+  - job: BuildApp
+    workspace:
+      clean: all
+
+    variables:
+      MULESOFT_PIPELINES: '$(Build.SourcesDirectory)/mulesoft-pipelines'
+      SELF: '$(Build.SourcesDirectory)/$(Build.Repository.Name)'
+      ARTIFACT_ID: '$(Build.Repository.Name)'
+      MAVEN_CACHE_FOLDER: '$(Pipeline.Workspace)/.m2/repository'
+
+    steps:
+    - checkout: self
+    - checkout: mulesoft-pipelines
+
+    - bash: |
+        set -e
+        mkdir -p "$(MAVEN_CACHE_FOLDER)"
+      displayName: 'Prepare Maven local repository'
+
+    - task: Cache@2
+      inputs:
+        key: 'maven-cloudhub-remediation-v2 | "$(Agent.OS)" | $(SELF)/pom.xml'
+        path: '$(MAVEN_CACHE_FOLDER)'
+      displayName: 'Cache Maven local repo'
+      name: m2Cache
+
+    - task: Maven@4
+      displayName: 'Build & Test'
+      env:
+        PAT: $(PAT)
+        connectedAppClientId: $(connectedAppClientId)
+        connectedAppClientSecret: $(connectedAppClientSecret)
+        MULE_EE_PASSWORD: $(muleEeRepoPassword)
+      inputs:
+        mavenPomFile: '$(SELF)/pom.xml'
+        goals: 'clean package'
+        options: '-B -Drevision=1.0.0-SNAPSHOT -DskipMunitTests -Dmaven.repo.local=$(MAVEN_CACHE_FOLDER)'
+        mavenVersionOption: 'Default'
+        mavenSetM2Home: true

@@ -1,0 +1,10 @@
+find . -type f \( -name '*.zip' -o -name '*framework*.jar' \) \
+-exec sh -c '
+for f do
+    result=$(unzip -Z1 "$f" 2>/dev/null | grep -i "cxf-core")
+    if [ -n "$result" ]; then
+        echo "SOURCE: $f"
+        echo "$result"
+    fi
+done
+' sh {} +

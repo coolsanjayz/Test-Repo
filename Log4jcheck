@@ -1,0 +1,10 @@
+{
+echo "===== LOG4J JAR FILES ====="
+find /apps/devops/ -type f -name 'log4j-*.jar'
+
+echo "===== LOG4J DEPENDENCY SOURCES ====="
+grep -rIn -C 4 --include='*.pom' --include='pom.xml' -E '2\.20\.0|2\.24\.2|2\.25\.3|log4j-api|log4j-bom|log4j[.-]version' /apps/devops/
+
+echo "===== APPLICATION PARENT POMS ====="
+grep -rIn -A 6 --include='pom.xml' '<parent>' /apps/devops/
+}

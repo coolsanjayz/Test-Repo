@@ -1,0 +1,5 @@
+for v in 4.8.0 4.9.1; do
+  echo "===== Mule Maven Plugin $v ====="
+  grep -Hni -B 2 -A 4 -E 'mule[-.]?framework|1\.3\.[05]|<artifactId>mule-artifact-tools</artifactId>' \
+  org/mule/tools/maven/{mule-maven-plugin,mule-artifact-tools,mule-packager,mule-classloader-model}/"$v"/*.pom
+done

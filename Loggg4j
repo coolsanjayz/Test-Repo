@@ -1,0 +1,4 @@
+find /apps/devops/ -type d \
+-path '*/org/apache/logging/log4j' -prune -o \
+-type f \( -name '*.pom' -o -name 'pom.xml' \) \
+-exec grep -Hn -C 3 -F '2.24.2' {} +

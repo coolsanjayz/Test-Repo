@@ -1,0 +1,14 @@
+{
+echo "===== MUNIT INVESTIGATION ====="
+grep -R -n -B 3 -A 5 --include="*.pom" \
+-E '4\.7\.0|mule-packager|mule-artifact-tools|mule-deployer|mule-classloader-model' \
+com/mulesoft/munit/
+
+echo "===== CXF VERSION INVESTIGATION ====="
+grep -R -ni -B 2 -A 4 --include="*.pom" \
+-E 'cxf-core|cxf.version' \
+com/mulesoft/mule/framework/
+
+echo "===== DOWNLOADED CXF JARS ====="
+find . -type f -name "cxf-core-*.jar"
+}

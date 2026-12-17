@@ -1,0 +1,19 @@
+{
+echo "===== 1. MULE RUNTIME BOM ====="
+grep -n -B 3 -A 5 \
+-E 'mule-packager|mule-deployer|mule-classloader-model|4\.7\.0' \
+org/mule/mule-runtime-bom/4.6.29/*.pom
+
+echo "===== 2. UPSTREAM DEPENDENCIES ====="
+grep -R -n -B 3 -A 5 \
+--include="*.pom" \
+-E '<artifactId>(mule-packager|mule-deployer|mule-classloader-model)</artifactId>' . \
+| grep -v '^\./org/mule/tools/maven/'
+
+echo "===== 3. FRAMEWORK VERSION COMPARISON ====="
+for v in 4.7.0 4.8.0 4.9.1; do
+    echo "===== Version $v ====="
+    grep -ni -B 2 -A 3 'framework' \
+    org/mule/tools/maven/mule-artifact-tools/$v/*.pom
+done
+}

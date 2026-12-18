@@ -1,0 +1,704 @@
+
+param(
+    [switch]$DryRun
+)
+
+$ErrorActionPreference = "Stop"
+
+# ==========================================
+# CONFIGURATION
+# ==========================================
+
+$Org = "WTFC-DataManagement"
+$Project = "CODE-MuleSoftESB"
+$Branch = "main"
+
+$TargetArtifact = "cloudhub-parent-pom"
+$MinimumVersion = [version]"3.0.0"
+
+$RepoListPath = Join-Path $PSScriptRoot "repo-list.txt"
+
+# ==========================================
+# READ REPOSITORY LIST
+# ==========================================
+
+if (-not (Test-Path -LiteralPath $RepoListPath -PathType Leaf)) {
+    throw "repo-list.txt not found next to the script."
+}
+
+# Accept full repository URLs or repository names
+$SelectedRepos = @(
+    Get-Content -LiteralPath $RepoListPath |
+    ForEach-Object { $_.Trim() } |
+    Where-Object { $_ -ne "" } |
+    ForEach-Object {
+
+        $Entry = $_
+
+        if ($Entry -match '^https://dev\.azure\.com/([^/]+)/([^/]+)/_git/([^/?#]+)(?:[/?#].*)?$') {
+
+            $LinkOrg = [uri]::UnescapeDataString($Matches[1])
+            $LinkProject = [uri]::UnescapeDataString($Matches[2])
+            $LinkRepo = [uri]::UnescapeDataString($Matches[3])
+
+            # Ensure URL belongs to configured project
+            if ($LinkOrg -ne $Org -or $LinkProject -ne $Project) {
+
+                throw "Repository URL belongs to a different organization or project: $Entry"
+            }
+
+            $LinkRepo
+
+        } elseif ($Entry -match '^[a-z][a-z0-9+.-]*://') {
+
+            throw "Unsupported repository URL: $Entry"
+
+        } else {
+
+            $Entry
+        }
+    } |
+    Sort-Object -Unique
+)
+
+if ($SelectedRepos.Count -eq 0) {
+    throw "repo-list.txt is empty. No audit performed."
+}
+
+if ($DryRun) {
+
+    Write-Host "DRY RUN - No CSV files will be created." `
+        -ForegroundColor Yellow
+
+} else {
+
+    Write-Host "REPORT MODE - CSV reports will be created." `
+        -ForegroundColor Cyan
+}
+
+# ==========================================
+# AUTHENTICATION
+# ==========================================
+
+$Pat = $env:AZURE_DEVOPS_EXT_PAT
+
+if (-not $Pat) {
+
+    $SecurePat = Read-Host "Enter Azure DevOps PAT" `
+        -AsSecureString
+
+    $Pat = [System.Net.NetworkCredential]::new(
+        "", $SecurePat
+    ).Password
+}
+
+$Auth = [Convert]::ToBase64String(
+    [Text.Encoding]::ASCII.GetBytes(":${Pat}")
+)
+
+$Headers = @{
+    Authorization = "Basic $Auth"
+    Accept = "application/json"
+}
+
+$EncodedProject = [uri]::EscapeDataString($Project)
+$EncodedBranch = [uri]::EscapeDataString($Branch)
+
+$BaseUrl = "https://dev.azure.com/$Org/$EncodedProject/_apis/git"
+
+# ==========================================
+# XML HELPER FUNCTIONS
+# ==========================================
+
+function Get-PomNodes($Node, $XPath) {
+
+    $Namespace = $Node.OwnerDocument.DocumentElement.NamespaceURI
+
+    if ($Namespace) {
+
+        $Manager = [System.Xml.XmlNamespaceManager]::new(
+            $Node.OwnerDocument.NameTable
+        )
+
+        $Manager.AddNamespace("p", $Namespace)
+
+        $Node.SelectNodes($XPath, $Manager)
+
+    } else {
+
+        $Node.SelectNodes(
+            $XPath.Replace("p:", "")
+        )
+    }
+}
+
+function Get-XmlText($Node, $Name) {
+
+    $Child = $Node.SelectSingleNode(
+        "*[local-name()='$Name']"
+    )
+
+    if ($Child) {
+        return $Child.InnerText.Trim()
+    }
+
+    return ""
+}
+
+# ==========================================
+# RESOLVE LOCALLY DEFINED VERSIONS
+# ==========================================
+
+function Resolve-LocalVersion($Version, $Root, $Scope) {
+
+    if (-not $Version) {
+        return $null
+    }
+
+    $Properties = [System.Collections.Generic.Dictionary[string,string]]::new(
+        [System.StringComparer]::Ordinal
+    )
+
+    # Root application POM properties
+    foreach ($Property in (
+        Get-PomNodes $Root "p:properties/*"
+    )) {
+
+        $Properties[$Property.LocalName] =
+            $Property.InnerText.Trim()
+    }
+
+    # Profile-specific properties
+    foreach ($Property in (
+        Get-PomNodes $Scope "p:properties/*"
+    )) {
+
+        $Properties[$Property.LocalName] =
+            $Property.InnerText.Trim()
+    }
+
+    # Resolve property references
+    for ($i = 0; $i -lt 20; $i++) {
+
+        $References = [regex]::Matches(
+            $Version,
+            '\$\{([^}]+)\}'
+        )
+
+        if ($References.Count -eq 0) {
+
+            if ($Version) {
+                return $Version
+            }
+
+            return $null
+        }
+
+        foreach ($Reference in $References) {
+
+            $PropertyName = $Reference.Groups[1].Value
+
+            # Ignore inherited or undefined properties
+            if (-not $Properties.ContainsKey($PropertyName)) {
+                return $null
+            }
+
+            $Version = $Version.Replace(
+                $Reference.Value,
+                $Properties[$PropertyName]
+            )
+        }
+    }
+
+    return $null
+}
+
+# ==========================================
+# RETRIEVE REPOSITORY METADATA
+# ==========================================
+
+$RepoUrl = "$BaseUrl/repositories?api-version=7.1"
+
+$AllRepos = @(
+    (Invoke-RestMethod `
+        -Uri $RepoUrl `
+        -Headers $Headers `
+        -Method Get).value
+)
+
+# Select only repositories from repo-list.txt
+$Repos = @(
+    $AllRepos | Where-Object {
+        $_.name -in $SelectedRepos
+    }
+)
+
+$Results = @()
+$FailedRepos = @()
+
+$CloudHubCount = 0
+$CompliantCount = 0
+$SkippedCount = 0
+
+# Record repository names that were not found
+foreach ($Name in $SelectedRepos) {
+
+    if ($Name -notin $Repos.name) {
+
+        Write-Warning "Repository not found or not accessible: $Name"
+
+        $FailedRepos += [PSCustomObject]@{
+
+            Repository = $Name
+            RepositoryId = ""
+            Branch = $Branch
+
+            Error = "Repository not found or not accessible"
+        }
+    }
+}
+
+Write-Host "Requested repositories: $($SelectedRepos.Count)"
+
+Write-Host "Matched repositories: $($Repos.Count)"
+
+if ($Repos.Count -eq 0) {
+    throw "No matching repositories found. No POM files were requested."
+}
+
+# ==========================================
+# AUDIT SELECTED REPOSITORIES
+# ==========================================
+
+foreach ($Repo in $Repos) {
+
+    $RepoId = $Repo.id
+    $RepoName = $Repo.name
+
+    Write-Host "`nChecking: $RepoName" `
+        -ForegroundColor Cyan
+
+    # Retrieve POM using repository ID
+    $PomUrl = "$BaseUrl/repositories/$RepoId/items" +
+              "?path=/pom.xml" +
+              "&versionDescriptor.version=$EncodedBranch" +
+              "&versionDescriptor.versionType=branch" +
+              "&includeContent=true" +
+              "&api-version=7.1"
+
+    try {
+
+        $Response = Invoke-RestMethod `
+            -Uri $PomUrl `
+            -Headers $Headers `
+            -Method Get
+
+        if (-not $Response.content) {
+            throw "POM content is empty or unavailable"
+        }
+
+        [xml]$Pom = $Response.content
+
+        $Root = $Pom.DocumentElement
+
+        if ($Root.LocalName -ne "project") {
+            throw "Invalid Maven POM"
+        }
+
+        $Parent = $Root.SelectSingleNode(
+            "*[local-name()='parent']"
+        )
+
+        if (-not $Parent) {
+
+            $SkippedCount++
+
+            Write-Host "  SKIPPED - No parent POM" `
+                -ForegroundColor DarkGray
+
+            continue
+        }
+
+        $ParentArtifact = Get-XmlText $Parent "artifactId"
+
+        # Skip non-CloudHub applications
+        if ($ParentArtifact -cne $TargetArtifact) {
+
+            $SkippedCount++
+
+            Write-Host "  SKIPPED - Parent: $ParentArtifact" `
+                -ForegroundColor DarkGray
+
+            continue
+        }
+
+        $CloudHubCount++
+
+        $ParentVersion = Get-XmlText $Parent "version"
+
+        $OldParent = $false
+        $ParentReview = $false
+
+        $ConnectorVersions = @()
+        $PluginVersions = @()
+        $Reasons = @()
+
+        # ==================================
+        # CHECK 1: PARENT POM VERSION
+        # ==================================
+
+        [version]$ParsedVersion = $null
+
+        if (
+            $ParentVersion -match '^\d+\.\d+\.\d+$' -and
+            [version]::TryParse(
+                $ParentVersion, [ref]$ParsedVersion
+            )
+        ) {
+
+            if ($ParsedVersion -lt $MinimumVersion) {
+
+                $OldParent = $true
+
+                $Reasons += "Old Parent POM"
+
+                Write-Host "  OLD PARENT: $ParentVersion" `
+                    -ForegroundColor Red
+            }
+
+        } else {
+
+            $ParentReview = $true
+
+            $Reasons += "Parent Version Requires Review"
+        }
+
+        # ==================================
+        # CHECK ROOT POM AND MAVEN PROFILES
+        # ==================================
+
+        $Scopes = @($Root) + @(
+            Get-PomNodes $Root "p:profiles/p:profile"
+        )
+
+        foreach ($Scope in $Scopes) {
+
+            $DeclarationScopes = @($Root)
+
+            if (-not [object]::ReferenceEquals($Scope, $Root)) {
+
+                $DeclarationScopes += $Scope
+            }
+
+            foreach ($DeclarationScope in $DeclarationScopes) {
+
+                # ==================================
+                # CHECK 2: CONNECTOR VERSIONS
+                # ==================================
+
+                $Dependencies = @(
+                    Get-PomNodes $DeclarationScope (
+                        "p:dependencies/p:dependency | " +
+                        "p:dependencyManagement/p:dependencies/p:dependency"
+                    )
+                )
+
+                foreach ($Dependency in $Dependencies) {
+
+                    $GroupId = Get-XmlText `
+                        $Dependency "groupId"
+
+                    $ArtifactId = Get-XmlText `
+                        $Dependency "artifactId"
+
+                    $Classifier = Get-XmlText `
+                        $Dependency "classifier"
+
+                    $RawVersion = Get-XmlText `
+                        $Dependency "version"
+
+                    # Exclude Volante
+                    if ("$GroupId $ArtifactId" -match "volante") {
+                        continue
+                    }
+
+                    # Exclude RAML and API specifications
+                    if (
+                        $Classifier -match
+                        '^(raml|oas|wsdl|asyncapi|graphql)(-|$)'
+                    ) {
+                        continue
+                    }
+
+                    # Identify Mule connectors and modules
+                    $IsConnector = (
+                        $Classifier -eq "mule-plugin" -or
+                        $ArtifactId -match "connector" -or
+                        $GroupId -match '(^|\.)connectors($|\.)'
+                    )
+
+                    if (-not $IsConnector) {
+                        continue
+                    }
+
+                    # Resolve only locally defined versions
+                    $Version = Resolve-LocalVersion `
+                        $RawVersion $Root $Scope
+
+                    if ($Version) {
+
+                        $ConnectorVersions +=
+                            "${GroupId}:${ArtifactId}=$Version"
+                    }
+                }
+
+                # ==================================
+                # CHECK 3: MAVEN PLUGIN VERSIONS
+                # ==================================
+
+                $Plugins = @(
+                    Get-PomNodes $DeclarationScope (
+                        "p:build/p:plugins/p:plugin | " +
+                        "p:build/p:pluginManagement/p:plugins/p:plugin | " +
+                        "p:reporting/p:plugins/p:plugin"
+                    )
+                )
+
+                foreach ($Plugin in $Plugins) {
+
+                    $GroupId = Get-XmlText `
+                        $Plugin "groupId"
+
+                    $ArtifactId = Get-XmlText `
+                        $Plugin "artifactId"
+
+                    $RawVersion = Get-XmlText `
+                        $Plugin "version"
+
+                    # Exclude Volante
+                    if ("$GroupId $ArtifactId" -match "volante") {
+                        continue
+                    }
+
+                    # Default Maven plugin group ID
+                    if (-not $GroupId) {
+                        $GroupId = "org.apache.maven.plugins"
+                    }
+
+                    # Resolve only locally defined versions
+                    $Version = Resolve-LocalVersion `
+                        $RawVersion $Root $Scope
+
+                    if ($Version) {
+
+                        $PluginVersions +=
+                            "${GroupId}:${ArtifactId}=$Version"
+                    }
+                }
+            }
+        }
+
+        # ==================================
+        # REMOVE DUPLICATE FINDINGS
+        # ==================================
+
+        $ConnectorVersions = @(
+            $ConnectorVersions | Sort-Object -Unique
+        )
+
+        $PluginVersions = @(
+            $PluginVersions | Sort-Object -Unique
+        )
+
+        $HasConnectorVersion = $ConnectorVersions.Count -gt 0
+
+        $HasPluginVersion = $PluginVersions.Count -gt 0
+
+        if ($HasConnectorVersion) {
+
+            $Reasons += "Local Connector Version"
+
+            foreach ($Connector in $ConnectorVersions) {
+
+                Write-Host "  CONNECTOR: $Connector" `
+                    -ForegroundColor Yellow
+            }
+        }
+
+        if ($HasPluginVersion) {
+
+            $Reasons += "Local Plugin Version"
+
+            foreach ($Plugin in $PluginVersions) {
+
+                Write-Host "  PLUGIN: $Plugin" `
+                    -ForegroundColor Yellow
+            }
+        }
+
+        # ==================================
+        # FLAG NON-COMPLIANT APPLICATIONS
+        # ==================================
+
+        if (
+            $OldParent -or
+            $ParentReview -or
+            $HasConnectorVersion -or
+            $HasPluginVersion
+        ) {
+
+            $Results += [PSCustomObject]@{
+
+                Repository = $RepoName
+
+                RepositoryId = $RepoId
+
+                Branch = $Branch
+
+                ParentArtifactId = $ParentArtifact
+
+                ParentVersion = $ParentVersion
+
+                MinimumParentVersion = $MinimumVersion.ToString()
+
+                OldParentPom = $OldParent
+
+                ParentManualReview = $ParentReview
+
+                ConnectorVersionFlag = $HasConnectorVersion
+
+                ConnectorDetails = $ConnectorVersions -join "; "
+
+                PluginVersionFlag = $HasPluginVersion
+
+                PluginDetails = $PluginVersions -join "; "
+
+                FlagReason = $Reasons -join "; "
+
+                Status = "Review Required"
+            }
+
+            Write-Host "  STATUS: FLAGGED" `
+                -ForegroundColor Red
+
+        } else {
+
+            $CompliantCount++
+
+            Write-Host "  STATUS: COMPLIANT" `
+                -ForegroundColor Green
+        }
+
+    } catch {
+
+        Write-Host "  UNCHECKED: $($_.Exception.Message)" `
+            -ForegroundColor Yellow
+
+        $FailedRepos += [PSCustomObject]@{
+
+            Repository = $RepoName
+
+            RepositoryId = $RepoId
+
+            Branch = $Branch
+
+            Error = $_.Exception.Message
+        }
+    }
+}
+
+# ==========================================
+# DISPLAY FLAGGED APIS
+# ==========================================
+
+Write-Host "`n========== FLAGGED APIs ==========" `
+    -ForegroundColor Cyan
+
+$Results |
+    Format-Table Repository,
+                 ParentVersion,
+                 OldParentPom,
+                 ConnectorVersionFlag,
+                 PluginVersionFlag,
+                 FlagReason -AutoSize -Wrap
+
+foreach ($Result in $Results) {
+
+    Write-Host "`n$($Result.Repository)" `
+        -ForegroundColor Cyan
+
+    Write-Host "Connectors: $($Result.ConnectorDetails)"
+
+    Write-Host "Plugins: $($Result.PluginDetails)"
+}
+
+# ==========================================
+# AUDIT SUMMARY
+# ==========================================
+
+Write-Host "`n========== AUDIT SUMMARY ==========" `
+    -ForegroundColor Cyan
+
+Write-Host "Requested repositories : $($SelectedRepos.Count)"
+
+Write-Host "Matched repositories   : $($Repos.Count)"
+
+Write-Host "CloudHub identified    : $CloudHubCount"
+
+Write-Host "Flagged APIs           : $($Results.Count)"
+
+Write-Host "Compliant APIs         : $CompliantCount"
+
+Write-Host "Skipped repositories   : $SkippedCount"
+
+Write-Host "Unchecked repositories : $($FailedRepos.Count)"
+
+if ($FailedRepos.Count -gt 0) {
+
+    $FailedRepos |
+        Format-Table Repository, Error -AutoSize -Wrap
+}
+
+# ==========================================
+# EXPORT CSV ONLY IN REPORT MODE
+# ==========================================
+
+if ($DryRun) {
+
+    Write-Host "`nDRY RUN COMPLETE - No CSV files created." `
+        -ForegroundColor Yellow
+
+} else {
+
+    $Timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
+
+    if ($Results.Count -gt 0) {
+
+        $ReportPath = Join-Path $PSScriptRoot `
+            "CloudHub-POM-Audit-$Timestamp.csv"
+
+        $Results | Export-Csv `
+            -Path $ReportPath `
+            -NoTypeInformation `
+            -Encoding UTF8
+
+        Write-Host "Audit report: $ReportPath" `
+            -ForegroundColor Green
+    }
+
+    if ($FailedRepos.Count -gt 0) {
+
+        $ErrorPath = Join-Path $PSScriptRoot `
+            "CloudHub-Unchecked-$Timestamp.csv"
+
+        $FailedRepos | Export-Csv `
+            -Path $ErrorPath `
+            -NoTypeInformation `
+            -Encoding UTF8
+
+        Write-Host "Unchecked report: $ErrorPath" `
+            -ForegroundColor Yellow
+    }
+}
+
+Write-Host "No Azure repositories modified."

@@ -1,0 +1,15 @@
+Hi Team,
+
+As part of the CXF vulnerability remediation, we identified that Salesforce Connector 12.1.0 is introducing CXF 4.2.4 dependencies through its isolated classloader. The version override in the hybrid parent POM alone was ineffective.
+
+We tested explicit dependency exclusions along with additionalPluginDependencies in the application POM of sys-ncino-asyncresponse and observed the following results after deployment:
+- cxf-core: Successfully upgraded to 4.2.5, with 4.2.4 removed.
+- cxf-rt-wsdl: Both 4.2.4 and 4.2.5 remain present.
+Further investigation confirmed that the Salesforce connector's classloader model still references cxf-rt-wsdl 4.2.4, while the application classloader model references 4.2.5. We also verified that the Mule JVM has both WSDL JARs open.
+
+Govind, could you please review why the exclusion is ineffective for cxf-rt-wsdl and evaluate whether a Salesforce connector upgrade would resolve the issue?
+
+If the older dependency cannot be eliminated through a supported configuration or connector upgrade, we should raise a case with MuleSoft Support for further guidance.
+
+Thanks,
+Sanjay

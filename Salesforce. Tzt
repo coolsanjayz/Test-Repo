@@ -1,0 +1,17 @@
+<dependency>
+    <groupId>com.mulesoft.connectors</groupId>
+    <artifactId>mule-salesforce-connector</artifactId>
+    <version>12.1.0</version>
+    <classifier>mule-plugin</classifier>
+
+    <exclusions>
+        <exclusion>
+            <groupId>org.apache.cxf</groupId>
+            <artifactId>cxf-core</artifactId>
+        </exclusion>
+        <exclusion>
+            <groupId>org.apache.cxf</groupId>
+            <artifactId>cxf-rt-wsdl</artifactId>
+        </exclusion>
+    </exclusions>
+</dependency>

@@ -1,0 +1,12 @@
+Tenable Nessus identified the following library within deployed application repositories.
+
+Detected path:
+apps/<application>/repository/org/apache/cxf/cxf-core/4.2.4/cxf-core-4.2.4.jar
+
+Installed version: 4.2.4
+Fixed version: 4.2.5
+CVSS v3: 9.8
+Attack vector: Remote
+Exploit availability: Yes, as reported by Tenable.
+
+Dependency presence has been confirmed. Exploitability within the specific MuleSoft implementation remains subject to assessment.

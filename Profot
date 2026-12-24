@@ -1,0 +1,7 @@
+Apache CXF 4.2.4 – Security Vulnerability and Dependency Analysis
+
+Our internal vulnerability assessment identified Apache CXF 4.2.4 across multiple deployed MuleSoft applications. Investigation identified CXF dependencies associated with the following MuleSoft components:
+- Salesforce Connector 12.1.0
+- Web Service Consumer 3.0.0
+- APIkit for SOAP 3.0.0
+MuleSoft Support Case #495271879 confirmed that manually overriding connector-supplied CXF dependencies is unsupported and not recommended for production. We request a formal security assessment, supported remediation options, and an expected patch release timeline.

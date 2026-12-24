@@ -1,0 +1,5 @@
+We request Salesforce Security and MuleSoft Engineering to assess the applicability of the reported Apache CXF vulnerabilities and provide vendor-supported Mule Runtime patches and connector releases incorporating Apache CXF 4.2.5 or a later compatible patched version.
+
+MuleSoft Support has confirmed under Case #495271879 that manually overriding connector-supplied CXF dependencies is unsupported and not recommended for production.
+
+Given our critical vulnerability remediation deadline of January 18, 2027, please provide an expedited assessment, an estimated remediation timeline, and supported interim mitigation measures.

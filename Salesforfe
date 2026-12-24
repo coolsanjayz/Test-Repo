@@ -1,0 +1,13 @@
+Wintrust Financial Corporation has identified multiple Apache CXF security findings through enterprise vulnerability scanning using Tenable Nessus Plugin 608495.
+
+The reported CVEs include:
+- CVE-2026-123794 – OAuth scope authorization bypass.
+- CVE-2026-135912 – Unsafe JMS deserialization with potential remote code execution.
+- CVE-2026-145151 – Improper handling of OAuth token and session state.
+The scanner has identified cxf-core-4.2.4.jar within deployed MuleSoft application repositories. The combined finding is classified as Critical, with a CVSS v3 score of 9.8 and an internal remediation deadline of January 18, 2027.
+
+The components under investigation include Mule Runtime 4.9.24, Salesforce Connector 12.1.0, Web Service Consumer Connector 3.0.0 and APIkit for SOAP 3.0.0.
+
+We have evaluated remediation through Maven dependency management, CXF BOM 4.2.5, dependency exclusions and additionalPluginDependencies. However, certain connector-supplied CXF modules continue to reference 4.2.4.
+
+MuleSoft Support has confirmed under Case #495271879 that manually overriding connector-supplied CXF dependencies is unsupported and not recommended for production

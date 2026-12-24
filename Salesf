@@ -1,0 +1,35 @@
+Subject: Guidance Required – Apache CXF 4.2.4 Vulnerability Remediation in MuleSoft Connectors
+
+Hi MuleSoft Support Team,
+
+We are currently working on remediating Apache CXF 4.2.4 vulnerabilities identified in our on-premises Mule applications. Our target is to upgrade CXF libraries to version 4.2.5 or a later patched version.
+
+The following connectors and modules are under review.
+- Salesforce Connector – 12.1.0
+- Web Service Consumer (WSC) Connector – 3.0.0
+- APIkit for SOAP (SOAPKit) – 3.0.0
+- Mule Maven Plugin – 4.8.0
+- Java 17
+Investigation performed
+
+We imported CXF BOM 4.2.5 under the dependencyManagement section of our parent POM. However, the older CXF dependencies were still packaged with the Salesforce connector.
+
+As a workaround, we added explicit exclusions and additionalPluginDependencies in the application POM. This successfully replaced cxf-core 4.2.4 with 4.2.5. However, both versions of cxf-rt-wsdl remained packaged.
+
+We also identified multiple CXF 4.2.4 libraries associated with SOAPKit, including Core, WSDL, SOAP Bindings, JAXB Databinding, Frontend and Transport modules.
+
+We are concerned that manually overriding vendor-supplied dependencies may introduce runtime compatibility issues, particularly for WSC and SOAPKit applications, even if the build and deployment are successful.
+
+Could you please clarify the following?
+1. What is MuleSoft's officially supported approach for remediating connector-supplied CXF vulnerabilities?
+2. Is overriding these dependencies through exclusions and additionalPluginDependencies supported and recommended?
+3. Why does the CXF BOM fail to override certain connector dependencies, and why does cxf-rt-wsdl 4.2.4 remain packaged despite explicit exclusions?
+4. Is there a supported way to centrally manage these dependencies through the parent POM?
+5. Are there any available or upcoming connector releases that include CXF 4.2.5 or later?
+6. If patched releases are unavailable, could you provide an expected release timeline and a recommended interim workaround?
+These findings are being reported by our enterprise vulnerability scanning tools, and we would like to ensure remediation without compromising application stability or vendor support.
+
+Please advise on the recommended course of action.
+
+Thanks,
+Sanjay

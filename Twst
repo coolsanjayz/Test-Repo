@@ -1,0 +1,10 @@
+grep -rHoE --include='classloader-model.json' \
+'cxf-core-[0-9.]+\.jar' \
+/apps/mulesoft/runtime/4.9.4/*/apps/ |
+awk -F'/' '{
+split($NF,a,":")
+if ($0 ~ /\/META-INF\/mule-artifact\//)
+    print $6, $8, "APPLICATION", a[2]
+else
+    print $6, $8, $(NF-2), $(NF-1), a[2]
+}' | sort -u | column -t

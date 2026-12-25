@@ -18,3 +18,20 @@ done
 echo "========== APPLICATION CLASSLOADER =========="
 grep -RiE 'cxf-core|cxf-rt-wsdl|mule-soap-engine|mule-soapkit-cxf' \
     META-INF --include="*classloader*.json" 2>/dev/null
+
+python3 - <<'PY'
+import json
+
+with open("META-INF/mule-artifact/classloader-model.json") as f:
+    model = json.load(f)
+
+for dep in model.get("dependencies", []):
+    a = dep.get("artifactCoordinates", {})
+    g = a.get("groupId", "")
+    n = a.get("artifactId", "")
+    v = a.get("version", "")
+    if "cxf" in g or "soap" in n or "salesforce" in n or "wsc" in n:
+        print("{}:{}:{}".format(g, n, v))
+        print("  URI:", dep.get("uri", ""))
+        print("  Classifier:", a.get("classifier", ""))
+PY

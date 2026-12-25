@@ -1,0 +1,26 @@
+find repository -type f -name "*.jar" |
+while IFS= read -r jar; do
+    result=$(unzip -p "$jar" \
+        META-INF/mule-artifact/classloader-model.json \
+        2>/dev/null |
+        grep -iE 'cxf-core|cxf-rt-wsdl')
+
+    if [ -n "$result" ]; then
+        echo "========== $jar =========="
+        echo "$result"
+    fi
+done
+
+
+find repository -type f -name "*.jar" |
+while IFS= read -r jar; do
+    result=$(unzip -p "$jar" \
+        'META-INF/maven/*/*/pom.xml' 2>/dev/null |
+        grep -B 3 -A 5 -E \
+        '<artifactId>cxf-(core|rt-wsdl)</artifactId>')
+
+    if [ -n "$result" ]; then
+        echo "========== $jar =========="
+        echo "$result"
+    fi
+done

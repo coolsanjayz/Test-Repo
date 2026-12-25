@@ -3,3 +3,18 @@ We have reviewed the official npm releases, security advisories and GitHub discu
 npm has officially stated that bundled dependencies are updated on a regular cadence. However, no specific release timeline has been announced.
 
 We recommend requesting a temporary vulnerability exception while monitoring official releases for a compatible security fix, rather than introducing unverified dependency modifications into our enterprise CI/CD environment.
+find repository -type f -name "*.jar" |
+while IFS= read -r jar; do
+    pom=$(unzip -p "$jar" 'META-INF/maven/*/*/pom.xml' 2>/dev/null |
+        grep -B 2 -A 4 -E '<artifactId>(cxf-core|cxf-rt-wsdl|mule-soap-engine|mule-soapkit-cxf)</artifactId>|<cxfVersion>')
+    model=$(unzip -p "$jar" '*classloader-model.json' 2>/dev/null |
+        grep -iE 'cxf-core|cxf-rt-wsdl|mule-soap-engine|mule-soapkit-cxf')
+    if [ -n "$pom$model" ]; then
+        echo "========== $jar =========="
+        echo "$pom"
+        echo "$model"
+    fi
+done
+echo "========== APPLICATION CLASSLOADER =========="
+grep -RiE 'cxf-core|cxf-rt-wsdl|mule-soap-engine|mule-soapkit-cxf' \
+    META-INF --include="*classloader*.json" 2>/dev/null

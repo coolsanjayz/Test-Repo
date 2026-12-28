@@ -1,0 +1,24 @@
+Hi Team,
+
+We received an update from MuleSoft Support regarding the Apache CXF 4.2.4 vulnerability under case #495271879.
+
+Following their engineering team's review, MuleSoft provided the following recommendations.
+- Salesforce Connector: Upgrade to version 12.1.3, which declares cxf-rt-wsdl 4.2.5.
+- Web Service Consumer (WSC): The fix is pending release.
+- APIkit for SOAP (SOAPKit): The fix is currently under engineering review.
+- Manual CXF overrides: MuleSoft has advised retaining vendor-shipped dependencies, as no approved interim workaround is currently available.
+Additionally, Salesforce Information Security indicated that the specific components associated with the three reported CVEs were absent from the artifacts they examined. We are seeking further confirmation regarding the applicability of these findings to our deployed versions.
+
+We have collected the requested runtime details, classloader models, CXF dependency information and vulnerability reports for further assessment.
+
+Govind, please proceed with the following activities in DEV.
+- Upgrade the Salesforce Connector to 12.1.3.
+- Remove manual CXF overrides specific to the Salesforce Connector.
+- Rebuild and deploy the application, verify the packaged CXF versions and perform regression testing.
+- Hold off on further manual CXF overrides for WSC and SOAPKit until MuleSoft provides supported remediation guidance.
+We will continue following up with MuleSoft regarding the pending releases and coordinate with our security team on the applicability and interim handling of the findings.
+
+Please find the MuleSoft Support and Salesforce Information Security responses attached for reference.
+
+Regards,
+Sanjay Paudel

@@ -1,0 +1,22 @@
+Hi Team,
+
+Thank you for providing the vulnerability assessment. We need clarification on the following two items.
+
+1. Mule Runtime 4.9.24
+
+We upgraded our on-premises Mule Runtime to 4.9.24 in November 2026. The latest standalone version available in the download portal is still 4.9.24. The December releases appear to be Runtime Fabric image updates.
+
+Could you please confirm the exact standalone runtime version containing the cxf-core 3.6.14 fix and provide the direct download link? If a separate hotfix is available, please share the installation instructions.
+
+2. Salesforce Connector
+
+Your response mentions that Salesforce Connector 12.0.0 already ships with cxf-core 4.2.5. However, we observed that the recently released 12.1.3 connector declares cxf-rt-wsdl 4.2.5 in its POM.
+
+Could you please confirm:
+- Did you mean Salesforce Connector 12.1.3 or 12.0.0?
+- Which cxf-core version is bundled with each connector version?
+- Will upgrading to 12.1.3 fully remediate the reported CXF vulnerability without manual dependency overrides or exclusions?
+Please confirm so we can proceed with the appropriate remediation.
+
+Thanks,
+Sanjay
